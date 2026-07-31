@@ -1,0 +1,150 @@
+<Window x:Class="MoyuReader.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="CanResize"
+        ShowInTaskbar="True"
+        Topmost="False"
+        AllowDrop="True"
+        DragOver="Window_DragOver"
+        Drop="Window_Drop"
+        PreviewMouseWheel="Window_PreviewMouseWheel"
+        MouseEnter="Window_MouseEnter">
+
+    <Grid x:Name="RootGrid">
+        <!-- 内容区：4px 内边距模拟原版 Padding -->
+        <Grid x:Name="ContentGrid" Margin="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="TocColumn" Width="190" MinWidth="0"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 章节目录 -->
+            <ListBox x:Name="TocList" Grid.Column="0"
+                     BorderThickness="0"
+                     FocusVisualStyle="{x:Null}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Visible"
+                     SelectionChanged="Toc_SelectionChanged">
+                <ListBox.Resources>
+                    <!-- 透明常显滚动条：细窄半透明滑块，作为目录与正文之间的分隔 -->
+                    <Style TargetType="ScrollBar">
+                        <Setter Property="Width" Value="5"/>
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ScrollBar">
+                                    <Grid Background="Transparent">
+                                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                            <Track.DecreaseRepeatButton>
+                                                <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Opacity="0" Focusable="False" IsTabStop="False"/>
+                                            </Track.DecreaseRepeatButton>
+                                            <Track.Thumb>
+                                                <Thumb Focusable="False" IsTabStop="False">
+                                                    <Thumb.Template>
+                                                        <ControlTemplate TargetType="Thumb">
+                                                            <Border Background="#48707070" CornerRadius="2" Margin="1"/>
+                                                        </ControlTemplate>
+                                                    </Thumb.Template>
+                                                </Thumb>
+                                            </Track.Thumb>
+                                            <Track.IncreaseRepeatButton>
+                                                <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Opacity="0" Focusable="False" IsTabStop="False"/>
+                                            </Track.IncreaseRepeatButton>
+                                        </Track>
+                                    </Grid>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.Resources>
+            </ListBox>
+
+            <!-- 目录分割条 -->
+            <GridSplitter x:Name="TocSplitter" Grid.Column="1" Width="3"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Stretch"
+                          Background="Transparent"
+                          ResizeBehavior="PreviousAndNext"
+                          DragCompleted="TocSplitter_DragCompleted"/>
+
+            <!-- 阅读区 + 状态栏 -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 阅读区 -->
+                <Grid Grid.Row="0">
+                    <!-- ListBox 自带虚拟化，滚动流畅；GDI 测量决定断行。
+                         自定义 ItemContainerStyle 模板 = 纯 ContentPresenter，
+                         彻底去掉 hover/选中高亮（避免"行间空白行"）。 -->
+                    <ListBox x:Name="ReaderLines"
+                             Focusable="False"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.CanContentScroll="True"
+                             SizeChanged="ReaderScroll_SizeChanged"
+                             PreviewMouseLeftButtonDown="ReaderText_MouseDown">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Height" Value="{Binding LineHeight}"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <!-- 自定义模板：纯 ContentPresenter，去掉 hover/选中高亮 -->
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <ContentPresenter/>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Text}"
+                                           TextWrapping="NoWrap"
+                                           Padding="8,0,8,0"
+                                           LineHeight="{Binding LineHeight}"
+                                           LineStackingStrategy="BlockLineHeight"
+                                           Focusable="False"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <!-- 自绘滚动指示条 -->
+                    <Canvas x:Name="ScrollHintCanvas" Grid.Row="0"
+                            Width="6" HorizontalAlignment="Right"
+                            IsHitTestVisible="False"
+                            Visibility="Collapsed">
+                        <Border x:Name="ScrollHintThumb" Canvas.Left="1" Width="4"
+                                CornerRadius="1" Background="#FF808080"/>
+                    </Canvas>
+                </Grid>
+
+                <!-- 状态栏（左键按下拖动窗口） -->
+                <DockPanel x:Name="StatusBar" Grid.Row="1"
+                           Background="Transparent"
+                           Cursor="SizeAll"
+                           MouseLeftButtonDown="StatusBar_MouseDown">
+                    <TextBlock x:Name="ChapterLabel" DockPanel.Dock="Left"
+                               Margin="8,2,4,2" FontSize="10"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="PercentLabel" DockPanel.Dock="Right"
+                               Margin="4,2,8,2" FontSize="10"/>
+                </DockPanel>
+            </Grid>
+        </Grid>
+
+        <!-- 悬停红色描边（覆盖层，不参与布局） -->
+        <Border x:Name="HoverBorder" BorderBrush="Red" BorderThickness="2"
+                IsHitTestVisible="False"
+                Visibility="Collapsed"/>
+    </Grid>
+</Window>

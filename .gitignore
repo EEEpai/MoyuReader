@@ -1,0 +1,9 @@
+# 构建产物
+bin/
+obj/
+publish/
+publish-win64/
+
+# 本地配置
+.claude/
+*.user
