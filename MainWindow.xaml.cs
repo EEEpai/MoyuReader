@@ -452,22 +452,30 @@ public partial class MainWindow : Window
     private bool AtBottom() => ScrollOffset >= ScrollableH - 1;
     private bool AtTop() => ScrollOffset <= 0.001;
 
+    // 逻辑滚动下 VerticalOffset 常带"顶部半行"的像素偏移，且一屏行数多为小数；
+    // 直接 "offset + 页行数" 会把半行误差累积到取整边界，偶发吞掉底下一行。
+    // 下一页取 floor()、上一页取 ceiling()，统一看作"按整数行移动"，避免丢行。
     public void NextPage()
     {
         if (_text.Length == 0) return;
         if (AtBottom()) NextChunk();
-        else { ScrollTo(ScrollOffset + LinesPerPage()); PokeHint(); }
+        else { ScrollTo(Math.Floor(ScrollOffset + LinesPerPage())); PokeHint(); }
     }
 
     public void PrevPage()
     {
         if (_text.Length == 0) return;
         if (AtTop()) PrevChunk();
-        else { ScrollTo(ScrollOffset - LinesPerPage()); PokeHint(); }
+        else { ScrollTo(Math.Ceiling(ScrollOffset - LinesPerPage())); PokeHint(); }
     }
 
-    /// <summary>一屏可见行数（虚拟化逻辑单位翻页）。</summary>
-    private double LinesPerPage() => Math.Max(1, ViewportH / _lineHeight);
+    /// <summary>
+    /// 一屏可见行数（翻页逻辑单位 = 行数）。
+    /// 注意：ListBox 为 CanContentScroll=True 的逻辑滚动时，ScrollViewer.ViewportHeight
+    /// 返回的是"可见行数"（逻辑单位）而非像素，不能除以像素行高。
+    /// 这里用 ListBox 像素高度 ÷ 像素行高计算，保证翻一屏 = 滚动一屏行数。
+    /// </summary>
+    private double LinesPerPage() => Math.Max(1, ReaderLines.ActualHeight / _lineHeight);
 
     private void NextChunk()
     {
